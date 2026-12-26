@@ -1,3 +1,5 @@
+ sudo timedatectl set-ntp true
+sudo systemctl restart systemd-timesyncd
 
 # Mariab DB
 # Create persistent storage
@@ -127,6 +129,11 @@ mysql {
     #     tls_required = yes
     # }
 }
+
+
+change = $INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries.conf 
+to= $INCLUDE ${modconfdir}/sql/main/mysql/queries.conf
+
 # Check SQL module configuration
 
 grep -nE 'driver =|dialect =|server =|port =|login =|password =|radius_db =|read_clients =' \
@@ -166,6 +173,9 @@ chmod 644 /root/radius-stack/freeradius/raddb/certs/*.pem
 
 
 
+
+
+
 # validate the FreeRADIUS configuration before launching the container
 
 docker run --rm --network radius-net \
@@ -174,6 +184,14 @@ docker run --rm --network radius-net \
 
 expected output:
 Configuration appears to be OK
+
+
+
+
+
+
+
+
 
 
 # FreeRADIUS container
@@ -202,8 +220,8 @@ docker exec freeradius sh -c 'freeradius -XC 2>&1 | tail -30'
 
 nano /root/radius-stack/freeradius/raddb/sites-enabled/default
 
-remove - in 
-authorized {
+remove dash(-sql make sql) in 
+authorize {
 
 }
 accounting {
@@ -244,10 +262,25 @@ VALUES ('testuser', 'Cleartext-Password', ':=', 'testpass');
 # verify user
 SELECT * FROM radcheck WHERE username = 'testuser';
 
+
+# Edit clients.conf
+nano /root/radius-stack/freeradius/raddb/clients.conf
+
+# Add this at the bottom:
+client docker-host {
+    ipaddr = 172.18.0.1
+    secret = testing123
+    shortname = docker-host
+}
+
+
 # test radius connection
 apt install freeradius-utils -y
 
 radtest testuser testpass 127.0.0.1 0 testing123
+
+
+
 
 # Expected successful response:
 Received Access-Accept
@@ -255,7 +288,7 @@ Received Access-Accept
 
 
 
-# diagnostics; Run FreeRADIUS in debug mode.
+
 
 
 # First, stop the existing container:
@@ -338,6 +371,8 @@ FROM radacct;
 
 
 Expected: a record for testuser with session ID TEST001.
+
+
 
 
 # Install daloRADIUS prerequisites
